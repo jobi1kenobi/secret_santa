@@ -18,7 +18,9 @@
   let me = store.get('ss_me');          // who is using this phone right now
   let adminSecret = store.get('ss_admin');
   let status = null;                    // { giver, drawn, recipient, elsewhere } for `me`
-  let opening = false;
+  let opening = false; document.body.classList.remove('is-opening');
+  let scene3d = null;                   // the 3D living room, once loaded
+  let use3d = false;                    // true while the 3D room is loading or running
 
   // ------------------------------------------------------------------------
   // Connection
@@ -146,6 +148,11 @@
   const SIZE_ORDER = { xl: 0, l: 1, m: 2, s: 3 };
   function renderPresents() {
     if (!pub) return;
+    const canPick = !!(me && !pub.drawn.includes(me));
+    if (use3d) {
+      if (scene3d) { scene3d.setPresents(pub.presents); scene3d.setPickable(canPick && !opening); }
+      return;
+    }
     const box = $('#presents');
     const want = pub.presents.slice().sort((a, b) => SIZE_ORDER[a.size] - SIZE_ORDER[b.size] || a.id.localeCompare(b.id));
     const wantIds = new Set(want.map((p) => p.id));
@@ -175,12 +182,20 @@
     box.classList.toggle('pickable', !!(me && !pub.drawn.includes(me)));
   }
 
+  function on3DPick(id) {
+    if (opening) return;
+    const p = id && pub && pub.presents.find((x) => x.id === id);
+    if (p) onGiftClick(p, null); // taps on the tree or floor do nothing
+  }
+
   async function onGiftClick(p, el) {
-    if (opening || el.classList.contains('leaving')) return;
+    if (opening || (el && el.classList.contains('leaving'))) return;
     if (!me) { toast('First, tap your name below 👇'); $('#panel').scrollIntoView({ behavior: 'smooth' }); return; }
     if (pub.drawn.includes(me)) { toast(`${me}, you've already opened your present 🎁`); return; }
     opening = true;
+    document.body.classList.add('is-opening');
     const giver = me;
+    if (scene3d) return open3D(p, giver);
     showOpening(p);
     const minShake = new Promise((r) => setTimeout(r, 1100));
     try {
@@ -188,12 +203,62 @@
       status = { giver, drawn: true, recipient: res.recipient };
       finishOpening(giver, res.recipient);
     } catch (e) {
-      opening = false;
+      opening = false; document.body.classList.remove('is-opening');
       closeOverlay();
       toast(e.message, true);
       renderPresents();
       renderPanel();
     }
+  }
+
+  async function open3D(p, giver) {
+    scene3d.setPickable(false);
+    scene3d.beginOpen(p.id);
+    setTimeout(() => Music.rattle(), 650);
+    const minShake = new Promise((r) => setTimeout(r, 1800));
+    try {
+      const [res] = await Promise.all([request({ type: 'open', giver, present: p.id, device, secret: adminSecret }), minShake]);
+      status = { giver, drawn: true, recipient: res.recipient };
+      renderPanel();
+      Music.tear();
+      await scene3d.finishOpen(p.id);
+      showCard(giver, res.recipient);
+    } catch (e) {
+      scene3d.cancelOpen(p.id);
+      opening = false; document.body.classList.remove('is-opening');
+      toast(e.message, true);
+      renderPresents();
+      renderPanel();
+    }
+  }
+
+  // Just the name card, floating over the 3D room.
+  function showCard(giver, recipient) {
+    const ov = $('#overlay');
+    ov.className = 'overlay card-only';
+    ov.innerHTML = `
+      <div class="stage">
+        <div class="reveal-card">
+          <div class="lead">${esc(giver)}, you're the Secret Santa for…</div>
+          <div class="result-name">${esc(recipient)}!</div>
+          <div class="budget">🎁 Spending limit: ${esc(pub.budget)}</div>
+        </div>
+      </div>
+      <p class="hint">Shhh… keep it a secret!</p>
+      <button class="big-btn green" id="doneBtn">Got it! 🤫</button>`;
+    ov.hidden = false;
+    ov.querySelector('#doneBtn').addEventListener('click', () => {
+      opening = false; document.body.classList.remove('is-opening');
+      closeOverlay();
+      scene3d.dismissOpened();
+      renderPresents();
+      renderPanel();
+    });
+    requestAnimationFrame(() => setTimeout(() => {
+      ov.querySelector('.reveal-card').classList.add('show');
+      ov.classList.add('done');
+      confetti(ov);
+    }, 30));
   }
 
   // ------------------------------------------------------------------------
@@ -212,7 +277,7 @@
     ov.querySelector('.stage').appendChild(gift);
     ov.hidden = false;
     Music.shake();
-    ov.querySelector('#doneBtn').addEventListener('click', () => { opening = false; closeOverlay(); renderPresents(); renderPanel(); });
+    ov.querySelector('#doneBtn').addEventListener('click', () => { opening = false; document.body.classList.remove('is-opening'); closeOverlay(); renderPresents(); renderPanel(); });
   }
 
   function finishOpening(giver, recipient) {
@@ -220,7 +285,7 @@
     const gift = ov.querySelector('.gift');
     gift.classList.remove('shake');
     gift.classList.add('open');
-    Music.sparkle();
+    Music.tear();
     const card = document.createElement('div');
     card.className = 'reveal-card';
     card.innerHTML = `
@@ -404,8 +469,40 @@
     })();
   }
 
+  function supportsWebGL() {
+    try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
+  }
+
+  function useFlatScene() {
+    use3d = false;
+    scene3d = null;
+    $('#room').hidden = true;
+    $('#flatScene').hidden = false;
+    $('#snow').hidden = false;
+    document.body.classList.remove('indoor');
+    snow();
+    renderPresents();
+  }
+
+  function initScene() {
+    if (!supportsWebGL() || /[?&]flat\b/.test(location.search)) { useFlatScene(); return; }
+    use3d = true;
+    $('#room').hidden = false;
+    $('#flatScene').hidden = true;
+    $('#snow').hidden = true;
+    document.body.classList.add('indoor');
+    import('./scene3d.js')
+      .then((m) => m.create($('#room'), { onPick: on3DPick }))
+      .then((s) => {
+        scene3d = s;
+        $('#room').classList.add('ready');
+        renderPresents();
+      })
+      .catch((err) => { console.warn('3D room unavailable, using the flat tree:', err); useFlatScene(); });
+  }
+
   decorateTree();
-  snow();
+  initScene();
   renderAdmin();
   renderPanel();
   connect();

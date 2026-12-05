@@ -191,11 +191,107 @@
     ['C6', 'E6', 'G6', 'C7', 'E7', 'G7'].forEach((n, i) => pluck(freq(n), t + i * 0.07, 0.4, 0.16));
   }
 
-  function shake() {
-    if (!ctx || !playing) return;
-    const t = ctx.currentTime;
-    for (let i = 0; i < 6; i++) bell(t + i * 0.13);
+  // ---- Sound effects for opening a present (all synthesized) ----
+
+  // One rip of wrapping paper: crackly noise swept through a band-pass filter.
+  function rip(t, dur, f0, f1, vol) {
+    const sr = ctx.sampleRate;
+    const n = Math.floor(sr * dur);
+    const buf = ctx.createBuffer(1, n, sr);
+    const d = buf.getChannelData(0);
+    let amp = 0, target = 0, grain = 0;
+    for (let i = 0; i < n; i++) {
+      if (--grain <= 0) {
+        grain = 30 + Math.random() * 160;                    // 1–4 ms paper fibres snapping
+        target = Math.random() < 0.3 ? 0.6 + Math.random() * 0.4 : Math.random() * 0.3;
+      }
+      amp += (target - amp) * 0.25;
+      const x = i / n;
+      const env = Math.min(1, x / 0.04) * (x > 0.7 ? (1 - x) / 0.3 : 1);
+      d[i] = (Math.random() * 2 - 1) * amp * env;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 0.9;
+    bp.frequency.setValueAtTime(f0, t);
+    bp.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 500;
+    const g = ctx.createGain();
+    g.gain.value = vol;
+    src.connect(bp).connect(hp).connect(g).connect(master);
+    // a little high "zip" layered on top
+    const air = ctx.createBiquadFilter();
+    air.type = 'highpass';
+    air.frequency.value = 6000;
+    const ga = ctx.createGain();
+    ga.gain.value = vol * 0.35;
+    src.connect(air).connect(ga).connect(master);
+    src.start(t);
   }
 
-  window.Music = { start, stop, sparkle, shake, get playing() { return playing; } };
+  // Tiny crinkles: short clicks of filtered noise (paper being crumpled).
+  function crinkle(t, dur, count, vol) {
+    for (let i = 0; i < count; i++) {
+      const tt = t + Math.random() * dur;
+      const len = 0.004 + Math.random() * 0.018;
+      const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * len), ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * (1 - k / d.length);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1500 + Math.random() * 5000;
+      bp.Q.value = 1.5;
+      const g = ctx.createGain();
+      g.gain.value = vol * (0.4 + Math.random() * 0.6);
+      src.connect(bp).connect(g).connect(master);
+      src.start(tt);
+    }
+  }
+
+  function thump(t, vol = 0.35) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(140, t);
+    o.frequency.exponentialRampToValueAtTime(55, t + 0.12);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + 0.2);
+  }
+
+  // While the present is being shaken: box rattles with a jingle inside.
+  function rattle() {
+    if (!ctx || !playing) return;
+    const t = ctx.currentTime + 0.02;
+    for (let i = 0; i < 5; i++) {
+      const tt = t + i * 0.19;
+      thump(tt, 0.22);
+      crinkle(tt, 0.08, 3, 0.18);
+      bell(tt + 0.03);
+    }
+  }
+
+  // The big moment: rip, rip, riiip, crumple, ta-da!
+  function tear() {
+    if (!ctx || !playing) return;
+    const t = ctx.currentTime + 0.02;
+    rip(t, 0.16, 1400, 2600, 0.9);
+    rip(t + 0.2, 0.42, 1100, 3800, 1.0);
+    rip(t + 0.66, 0.22, 1800, 3000, 0.8);
+    crinkle(t + 0.85, 0.55, 26, 0.35);
+    const s = t + 0.95;
+    ['G5', 'C6', 'E6', 'G6', 'C7', 'E7', 'G7'].forEach((n, i) => pluck(freq(n), s + i * 0.06, 0.5, 0.15));
+    for (let i = 0; i < 8; i++) bell(s + i * 0.07);
+  }
+
+  window.Music = { start, stop, sparkle, shake: rattle, rattle, tear, get playing() { return playing; } };
 })();

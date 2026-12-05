@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const compression = require('compression');
 const express = require('express');
 const fs = require('fs');
 const http = require('http');
@@ -265,7 +266,12 @@ function start({ port = 3000, host = '0.0.0.0', file } = {}) {
   saveState();
 
   const app = express();
+  app.use(compression());
   app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
+  // three.js for the 3D living room (ES modules, loaded via the page's import map).
+  const vendor = { maxAge: '7d' };
+  app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules/three/build'), vendor));
+  app.use('/vendor/three-addons', express.static(path.join(__dirname, 'node_modules/three/examples/jsm'), vendor));
   app.get('/healthz', (req, res) => res.json({ ok: true, drawn: Object.keys(state.draws).length }));
 
   const server = http.createServer(app);

@@ -11,6 +11,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three-addons/" } }
+  </script>
+  <link rel="modulepreload" href="/vendor/three/three.module.js">
+  <link rel="modulepreload" href="/vendor/three/three.core.js">
 </head>
 <body>
   <canvas id="snow" aria-hidden="true"></canvas>
@@ -27,7 +32,11 @@
   </div>
 
   <main>
-    <section class="scene" aria-label="Christmas tree with presents">
+    <section class="room" id="room" aria-label="Living room with a Christmas tree and presents" hidden>
+      <div class="room-loading">Decorating the tree… 🎄</div>
+      <div class="room-hint">Drag to look around · tap a present</div>
+    </section>
+    <section class="scene" id="flatScene" aria-label="Christmas tree with presents">
       <div class="tree-wrap">
         <svg class="tree" viewBox="0 0 300 330" aria-hidden="true">
           <defs>

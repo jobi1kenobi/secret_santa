@@ -1,6 +1,8 @@
 # 🎁 Secret Santa
 
-A festive gift-exchange reveal. Visitors see a twinkling Christmas tree with wrapped presents underneath, tap their name, open a present, and find out who they're shopping for. Snow falls, confetti flies, and a music-box medley of carols plays.
+A festive gift-exchange reveal. Visitors step into a cozy 3D living room: a lit Christmas tree with wrapped presents tucked under its branches, a crackling fireplace with stockings, a wreath, and snow falling outside the window. They tap their name, tap a present, and it lifts up, shakes, and bursts open with tearing paper and sparkles to show who they're shopping for. A music-box medley of carols plays in the background.
+
+The room is built in code with [three.js](https://threejs.org), with no image or model files. Drag sideways to look around. Phones that can't do 3D automatically get the simpler flat tree (add `?flat` to the link to see it).
 
 **People:** Joe & Jen · Parker & Abby · Taylor · Randy & Sylvia · Tina & Jim
 **Rules:** nobody gets themselves or their partner. Spending limit **$50**.
@@ -23,6 +25,10 @@ The organizer password is **`mistletoe`** (not case-sensitive). Change it with t
 - **On the tree page:** tap 🔑 and enter the password. Your phone stays in organizer mode and can act as anyone: tap a name to open a present for someone who can't, or to see anyone's result even if they drew on another phone.
 - **Admin page (`/admin`):** shows who has whom. **Undo** lets one person pick again, and **Reset ALL draws** clears everything and puts fresh presents under the tree. Use it after a mock draft, before the real one.
 - **Participants (bottom of `/admin`):** tap ✕ to remove someone, or type a name and choose "Single" or "Partner of …" to add someone. Partners (anyone in the same household) never draw each other. **Changing the list resets all draws** (you're warned first). A list where a fair draw is impossible, such as one couple plus a single person, is refused, and nothing changes.
+
+## Sound
+
+The tearing-paper sound, the box rattle, and the ta-da are synthesized in the browser too. The 🔊/🔇 button controls all sound.
 
 ## Music
 
