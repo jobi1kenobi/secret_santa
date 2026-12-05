@@ -495,6 +495,7 @@
       .then((m) => m.create($('#room'), { onPick: on3DPick }))
       .then((s) => {
         scene3d = s;
+        if (/[?&]debug\b/.test(location.search)) window.__scene3d = s;
         $('#room').classList.add('ready');
         renderPresents();
       })

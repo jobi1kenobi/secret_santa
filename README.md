@@ -1,8 +1,8 @@
 # 🎁 Secret Santa
 
-A festive gift-exchange reveal. Visitors step into a cozy 3D living room: a lit Christmas tree with wrapped presents tucked under its branches, a crackling fireplace with stockings, a wreath, and snow falling outside the window. They tap their name, tap a present, and it lifts up, shakes, and bursts open with tearing paper and sparkles to show who they're shopping for. A music-box medley of carols plays in the background.
+A festive gift-exchange reveal. Visitors step into a cozy 3D living room: a lit Christmas tree with wrapped presents tucked under its branches, a stone fireplace with a crackling fire and stockings, and Darby the basset hound curled up asleep in her bed on the hearth. Spin all the way around to see the reading chair, the sofa and cocoa, the paintings, the grandfather clock, the bookshelf, and snow falling outside the windows. They tap their name, tap a present, and it lifts up, shakes, and bursts open with tearing paper and sparkles to show who they're shopping for. A music-box medley of carols plays in the background.
 
-The room is built in code with [three.js](https://threejs.org), with no image or model files. Drag sideways to look around. Phones that can't do 3D automatically get the simpler flat tree (add `?flat` to the link to see it).
+The room is built in code with [three.js](https://threejs.org), with no image or model files. Drag sideways to spin a full 360° around the tree. Phones that can't do 3D automatically get the simpler flat tree (add `?flat` to the link to see it).
 
 **People:** Joe & Jen · Parker & Abby · Taylor · Randy & Sylvia · Tina & Jim
 **Rules:** nobody gets themselves or their partner. Spending limit **$50**.

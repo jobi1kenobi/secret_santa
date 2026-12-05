@@ -8,6 +8,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { buildRoom, ROOM } from './room3d.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -221,20 +222,20 @@ export async function create(container, { onPick } = {}) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#1a120c');
-  scene.fog = new THREE.Fog('#1a120c', 7, 14);
+  scene.fog = new THREE.Fog('#1a120c', 12, 22);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.28;
 
   const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 40);
-  const target = new THREE.Vector3(0, 0.95, 0.15);
+  const target = new THREE.Vector3(0, 0.95, 0);
 
   // ---------------- Lights ----------------
   scene.add(new THREE.HemisphereLight('#ffe7c7', '#2a1a10', 0.4));
 
-  const key = new THREE.SpotLight('#ffd6a0', 20, 12, 0.62, 0.85, 1.6);
-  key.position.set(2.4, 3.6, 3.0);
+  const key = new THREE.SpotLight('#ffd6a0', 13, 12, 0.7, 0.85, 1.6);
+  key.position.set(1.6, ROOM.height - 0.1, 1.8);
   key.target.position.set(0, 0.6, 0);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
@@ -250,188 +251,17 @@ export async function create(container, { onPick } = {}) {
   presentGlow.position.set(0.3, 1.1, 1.0);
   scene.add(presentGlow);
 
-  // ---------------- Room ----------------
-  const room = new THREE.Group();
-  scene.add(room);
-  const BACK_Z = -1.9;
-
-  const floorMat = new THREE.MeshStandardMaterial({ map: woodFloorTexture(), roughness: 0.55, metalness: 0.0 });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), floorMat);
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  room.add(floor);
-
-  const wallMat = new THREE.MeshStandardMaterial({ map: wallpaperTexture(), roughness: 0.9 });
-  const backWall = new THREE.Mesh(new THREE.PlaneGeometry(12, 4.4), wallMat);
-  backWall.position.set(0, 2.2, BACK_Z);
-  backWall.receiveShadow = true;
-  room.add(backWall);
-  for (const side of [-1, 1]) {
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(10, 4.4), wallMat);
-    w.position.set(side * 4.2, 2.2, 2);
-    w.rotation.y = -side * Math.PI / 2;
-    w.receiveShadow = true;
-    room.add(w);
-  }
-  const trimMat = new THREE.MeshStandardMaterial({ color: '#eadfca', roughness: 0.6 });
-  const wainscot = new THREE.Mesh(new THREE.BoxGeometry(12, 0.9, 0.04), new THREE.MeshStandardMaterial({ color: '#e3d6bd', roughness: 0.75 }));
-  wainscot.position.set(0, 0.45, BACK_Z + 0.02);
-  wainscot.receiveShadow = true;
-  room.add(wainscot);
-  const chair = new THREE.Mesh(new THREE.BoxGeometry(12, 0.05, 0.07), trimMat);
-  chair.position.set(0, 0.92, BACK_Z + 0.04);
-  room.add(chair);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(12, 0.14, 0.06), trimMat);
-  base.position.set(0, 0.07, BACK_Z + 0.05);
-  room.add(base);
-  for (let x = -5.5; x <= 5.5; x += 0.9) { // wainscot panels
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.015), trimMat);
-    panel.position.set(x, 0.5, BACK_Z + 0.05);
-    room.add(panel);
-  }
-
-  // Rug + tree skirt
-  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.7, 64), new THREE.MeshStandardMaterial({ map: rugTexture(), roughness: 1 }));
-  rug.rotation.x = -Math.PI / 2;
-  rug.position.y = 0.006;
-  rug.receiveShadow = true;
-  room.add(rug);
+  // ---------------- Tree skirt ----------------
   const velvet = new THREE.MeshPhysicalMaterial({ color: '#8f1414', roughness: 0.75, sheen: 1, sheenColor: new THREE.Color('#ff7070') });
   const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.82, 0.03, 48), velvet);
   skirt.position.y = 0.02;
   skirt.receiveShadow = true;
-  room.add(skirt);
+  scene.add(skirt);
   const fur = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.035, 10, 64), new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 1 }));
   fur.rotation.x = Math.PI / 2;
   fur.position.y = 0.035;
   fur.receiveShadow = true;
-  room.add(fur);
-
-  // ---------------- Window with falling snow ----------------
-  const snowCanvas = document.createElement('canvas');
-  snowCanvas.width = 256; snowCanvas.height = 320;
-  const sg = snowCanvas.getContext('2d');
-  const flakes = Array.from({ length: 70 }, () => ({ x: Math.random() * 256, y: Math.random() * 320, r: 0.8 + Math.random() * 2.2, s: 0.4 + Math.random() * 0.9 }));
-  const snowTex = new THREE.CanvasTexture(snowCanvas);
-  snowTex.colorSpace = THREE.SRGBColorSpace;
-  function drawSnow() {
-    const gr = sg.createLinearGradient(0, 0, 0, 320);
-    gr.addColorStop(0, '#0b1830'); gr.addColorStop(0.7, '#1d3a63'); gr.addColorStop(1, '#4b6b93');
-    sg.fillStyle = gr; sg.fillRect(0, 0, 256, 320);
-    sg.fillStyle = '#e8f0ff'; // snowy hills + distant pines
-    sg.beginPath(); sg.moveTo(0, 270); sg.quadraticCurveTo(80, 240, 150, 262); sg.quadraticCurveTo(210, 280, 256, 255); sg.lineTo(256, 320); sg.lineTo(0, 320); sg.fill();
-    sg.fillStyle = '#12233a';
-    for (const [x, h] of [[30, 40], [55, 55], [190, 48], [220, 62]]) { sg.beginPath(); sg.moveTo(x, 262 - h); sg.lineTo(x + 12, 262); sg.lineTo(x - 12, 262); sg.fill(); }
-    sg.fillStyle = '#ffd98a'; sg.fillRect(110, 236, 6, 5); // a far-off cottage window
-    sg.fillStyle = 'rgba(255,255,255,.9)';
-    for (const f of flakes) {
-      f.y += f.s; f.x += Math.sin((f.y + f.r * 40) / 30) * 0.3;
-      if (f.y > 322) { f.y = -4; f.x = Math.random() * 256; }
-      sg.beginPath(); sg.arc(f.x, f.y, f.r, 0, 7); sg.fill();
-    }
-    snowTex.needsUpdate = true;
-  }
-  drawSnow();
-  const win = new THREE.Group();
-  win.position.set(2.15, 1.55, BACK_Z + 0.01);
-  room.add(win);
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.25), new THREE.MeshBasicMaterial({ map: snowTex }));
-  win.add(glass);
-  const frameMat = new THREE.MeshStandardMaterial({ color: '#f1ece2', roughness: 0.5 });
-  for (const [w, h, x, y] of [[1.12, 0.07, 0, 0.66], [1.12, 0.1, 0, -0.67], [0.07, 1.4, -0.53, 0], [0.07, 1.4, 0.53, 0], [0.035, 1.25, 0, 0], [1.0, 0.035, 0, 0]]) {
-    const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), frameMat);
-    f.position.set(x, y, 0.03);
-    win.add(f);
-  }
-  const sill = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 0.18), frameMat);
-  sill.position.set(0, -0.73, 0.08);
-  win.add(sill);
-  const curtainGeo = new THREE.PlaneGeometry(0.42, 1.85, 28, 1);
-  {
-    const pos = curtainGeo.attributes.position;
-    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i); pos.setZ(i, Math.sin(x * 48) * 0.025 + 0.02); }
-    curtainGeo.computeVertexNormals();
-  }
-  const curtainMat = new THREE.MeshPhysicalMaterial({ color: '#7a1010', roughness: 0.8, side: THREE.DoubleSide, sheen: 1, sheenColor: new THREE.Color('#ff6b6b') });
-  for (const side of [-1, 1]) {
-    const c = new THREE.Mesh(curtainGeo, curtainMat);
-    c.position.set(side * 0.72, -0.05, 0.08);
-    c.castShadow = true;
-    win.add(c);
-  }
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.9, 8), new THREE.MeshStandardMaterial({ color: '#b08d57', metalness: 0.8, roughness: 0.3 }));
-  rod.rotation.z = Math.PI / 2;
-  rod.position.set(0, 0.92, 0.1);
-  win.add(rod);
-  const moon = new THREE.PointLight('#9fc0ff', 0.35, 2.5, 2);
-  moon.position.set(2.15, 1.0, BACK_Z + 0.9);
-  scene.add(moon);
-
-  // ---------------- Fireplace ----------------
-  const fp = new THREE.Group();
-  fp.position.set(-2.25, 0, BACK_Z + 0.16);
-  room.add(fp);
-  const brickMat = new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.95 });
-  const stoneMat = new THREE.MeshStandardMaterial({ color: '#eee4d3', roughness: 0.7 });
-  for (const x of [-0.62, 0.62]) {
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.05, 0.32), brickMat);
-    pillar.position.set(x, 0.525, 0);
-    pillar.castShadow = pillar.receiveShadow = true;
-    fp.add(pillar);
-  }
-  const header = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.28, 0.32), brickMat);
-  header.position.set(0, 0.91, 0);
-  fp.add(header);
-  const mantel = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 0.42), stoneMat);
-  mantel.position.set(0, 1.09, 0.03);
-  mantel.castShadow = mantel.receiveShadow = true;
-  fp.add(mantel);
-  const hearth = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.06, 0.6), stoneMat);
-  hearth.position.set(0, 0.03, 0.12);
-  hearth.receiveShadow = true;
-  fp.add(hearth);
-  const firebox = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.76, 0.3), new THREE.MeshStandardMaterial({ color: '#120a07', roughness: 1, side: THREE.BackSide }));
-  firebox.position.set(0, 0.44, 0.01);
-  fp.add(firebox);
-  const logMat = new THREE.MeshStandardMaterial({ color: '#4a2c18', roughness: 1 });
-  for (const [x, rz, ry] of [[-0.12, 0.08, 0.3], [0.12, -0.06, -0.25], [0, 0, 0]]) {
-    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.6, 10), logMat);
-    log.rotation.set(0, ry, Math.PI / 2 + rz);
-    log.position.set(x * 0.5, 0.12 + (x === 0 ? 0.07 : 0), 0.02);
-    fp.add(log);
-  }
-  const flames = [];
-  const flameGeo = new THREE.ConeGeometry(0.07, 0.32, 10, 1, true);
-  flameGeo.translate(0, 0.16, 0);
-  [['#ff7a1a', -0.14, 1], ['#ffb12e', 0.02, 1.25], ['#ff5a14', 0.16, 0.9], ['#ffe08a', 0, 0.75], ['#ff8f2a', -0.05, 1.05]].forEach(([c, x, s], i) => {
-    const m = new THREE.Mesh(flameGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.5), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-    m.position.set(x, 0.14, 0.03 + i * 0.005);
-    m.userData = { s, phase: Math.random() * 10 };
-    flames.push(m);
-    fp.add(m);
-  });
-  const fire = new THREE.PointLight('#ff7a2e', 2.4, 4.5, 1.6);
-  fire.position.set(0, 0.45, 0.45);
-  fp.add(fire);
-
-  // Stockings hanging from the mantel
-  const stockShape = new THREE.Shape();
-  stockShape.moveTo(-0.06, 0); stockShape.lineTo(0.06, 0); stockShape.lineTo(0.06, -0.24);
-  stockShape.quadraticCurveTo(0.065, -0.3, 0.13, -0.31); stockShape.quadraticCurveTo(0.17, -0.34, 0.13, -0.38);
-  stockShape.lineTo(-0.02, -0.38); stockShape.quadraticCurveTo(-0.07, -0.38, -0.06, -0.3); stockShape.closePath();
-  const stockGeo = new THREE.ExtrudeGeometry(stockShape, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 3 });
-  const cuffMat = new THREE.MeshStandardMaterial({ color: '#f6f2ea', roughness: 1 });
-  [['#a51616', -0.48], ['#1f6b36', 0], ['#a51616', 0.48]].forEach(([c, x]) => {
-    const st = new THREE.Group();
-    const body = new THREE.Mesh(stockGeo, new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.85, sheen: 1, sheenColor: new THREE.Color('#ffffff') }));
-    body.castShadow = true;
-    st.add(body);
-    const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.08), cuffMat);
-    cuff.position.set(0, -0.01, 0.02);
-    st.add(cuff);
-    st.position.set(x, 1.06, 0.2);
-    fp.add(st);
-  });
+  scene.add(fur);
 
   // ---------------- Needle clusters (shared by tree, garland, wreath) ----------------
   const needleGeo = new THREE.ConeGeometry(0.024, 0.2, 5, 1, true);
@@ -454,47 +284,8 @@ export async function create(container, { onPick } = {}) {
   }
   const greenColor = (rnd, light = 0) => tmpC.setHSL(0.3 + rnd() * 0.07, 0.38 + rnd() * 0.2, 0.06 + rnd() * 0.09 + light).clone();
 
-  // Mantel garland with little lights
-  {
-    const rnd = rngFrom('garland');
-    const g = needleInstances(420, () => {
-      const x = (rnd() - 0.5) * 1.75;
-      const sag = -0.05 * Math.cos((x / 0.875) * Math.PI * 1.5) - 0.02;
-      const p = new THREE.Vector3(x, 1.14 + sag * rnd(), 0.22 + rnd() * 0.06);
-      const d = new THREE.Vector3(rnd() - 0.5, rnd() - 0.3, rnd() * 0.8);
-      return { p, d, s: 0.5 + rnd() * 0.4, c: greenColor(rnd) };
-    });
-    fp.add(g);
-  }
-
-  // Wreath above the fireplace
-  {
-    const wr = new THREE.Group();
-    wr.position.set(-2.25, 1.75, BACK_Z + 0.06);
-    room.add(wr);
-    const rnd = rngFrom('wreath');
-    wr.add(needleInstances(520, () => {
-      const a = rnd() * Math.PI * 2, rr = 0.24 + (rnd() - 0.5) * 0.08;
-      const p = new THREE.Vector3(Math.cos(a) * rr, Math.sin(a) * rr, rnd() * 0.06);
-      const d = new THREE.Vector3(-Math.sin(a) + (rnd() - 0.5), Math.cos(a) + (rnd() - 0.5), rnd() * 0.6);
-      return { p, d, s: 0.45 + rnd() * 0.3, c: greenColor(rnd) };
-    }));
-    const berryMat = new THREE.MeshStandardMaterial({ color: '#c41010', roughness: 0.3 });
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2 + rnd() * 0.2;
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), berryMat);
-      b.position.set(Math.cos(a) * 0.25, Math.sin(a) * 0.25, 0.07);
-      wr.add(b);
-    }
-    const bowMat = new THREE.MeshPhysicalMaterial({ color: '#b31212', roughness: 0.4, sheen: 1 });
-    for (const s of [-1, 1]) {
-      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.018, 8, 20), bowMat);
-      loop.scale.set(1.3, 0.8, 1);
-      loop.position.set(s * 0.07, -0.22, 0.09);
-      loop.rotation.z = s * 0.3;
-      wr.add(loop);
-    }
-  }
+  // ---------------- The furnished room ----------------
+  const room = buildRoom(scene, { needles: needleInstances, greenColor });
 
   // ---------------- The tree ----------------
   const tree = new THREE.Group();
@@ -955,7 +746,7 @@ export async function create(container, { onPick } = {}) {
       const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y;
       if (Math.abs(dx) > 6) dragging.moved = true;
       if (dragging.moved) {
-        yawGoal = clamp(dragging.yaw - dx * 0.005, -0.7, 0.7);
+        yawGoal = dragging.yaw - dx * 0.006;
         if (e.pointerType === 'mouse') pitchGoal = clamp(dragging.pitch + dy * 0.003, -0.08, 0.25);
       }
     } else if (e.pointerType === 'mouse') {
@@ -985,7 +776,7 @@ export async function create(container, { onPick } = {}) {
     camera.aspect = w / h;
     // keep the whole tree and the presents in view on narrow (portrait) screens
     camera.fov = w / h < 1 ? clamp(46 / Math.pow(w / h, 0.55), 46, 66) : 44;
-    camDist = w / h < 1 ? 3.8 : 4.1;
+    camDist = w / h < 1 ? 3.45 : 3.6;
     camera.updateProjectionMatrix();
     composer.setSize(w, h);
     composer.setPixelRatio(dpr);
@@ -1047,16 +838,7 @@ export async function create(container, { onPick } = {}) {
     treeGlow.intensity = 1.0 + Math.sin(t * 1.7) * 0.15;
     tree.userData.star.rotation.y = Math.sin(t * 0.6) * 0.25;
 
-    // fire flicker
-    let flick = 0;
-    for (const f of flames) {
-      const n = Math.sin(t * 9 + f.userData.phase) * 0.5 + Math.sin(t * 15.3 + f.userData.phase * 2) * 0.3;
-      f.scale.set(f.userData.s * (1 + n * 0.08), f.userData.s * (1 + n * 0.25), 1);
-      flick += n;
-    }
-    fire.intensity = 2.3 + flick * 0.3;
-
-    if (++frameNo % 2 === 0) drawSnow();
+    room.update(t, camera);
 
     // presents: hover lift, invitation hops, shaking
     if (pickable && !reduced && t > nextHop) {
@@ -1104,6 +886,12 @@ export async function create(container, { onPick } = {}) {
     cancelOpen,
     dismissOpened,
     get openingId() { return openingId; },
+    // for screenshots/debugging: aim the camera
+    view({ yaw = camYaw, pitch = camPitch, dist, tx, ty, tz } = {}) {
+      camYaw = yawGoal = yaw; camPitch = pitchGoal = pitch;
+      if (dist) camDist = dist;
+      if (tx !== undefined) target.set(tx, ty, tz);
+    },
     dispose() { cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); },
   };
 }
