@@ -510,13 +510,13 @@ function grandfatherClock(wood) {
 // ---------------------------------------------------------------------------
 // The basset hound (lying down, asleep, gently breathing)
 // ---------------------------------------------------------------------------
-// Darby: a tricolour basset curled up asleep, modelled on her photo.
+// Darby: a tricolour basset curled up in her bed, awake and watching you, modelled on her photos.
 // Built from soft ellipsoids whose coat colours are painted per vertex.
 function bassetHound() {
   const dog = new THREE.Group();
   const C = {
     tan: new THREE.Color('#a9662f'), tanLt: new THREE.Color('#bf7f45'), black: new THREE.Color('#1b1511'),
-    brown: new THREE.Color('#6f3b1c'), white: new THREE.Color('#ece5da'), ear: new THREE.Color('#6a381b'),
+    brown: new THREE.Color('#6f3b1c'), white: new THREE.Color('#ece5da'), ear: new THREE.Color('#5a2f17'),
     nose: new THREE.Color('#2a2422'),
   };
   const furRnd = rngFrom('darby');
@@ -554,7 +554,7 @@ function bassetHound() {
   dog.add(torso);
   const spine = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.34, 0.13, 0.04), new THREE.Vector3(-0.24, 0.14, -0.06), new THREE.Vector3(-0.06, 0.15, -0.12),
-    new THREE.Vector3(0.12, 0.15, -0.1), new THREE.Vector3(0.24, 0.14, -0.0), new THREE.Vector3(0.27, 0.13, 0.08),
+    new THREE.Vector3(0.12, 0.15, -0.1), new THREE.Vector3(0.25, 0.15, 0.02), new THREE.Vector3(0.29, 0.17, 0.12),
   ]);
   const curlC = new THREE.Vector3(-0.02, 0, 0.1); // centre of the C, for "outer" side colouring
   const radius = (u) => {
@@ -572,14 +572,14 @@ function bassetHound() {
       out.set(c.x - curlC.x, 0, c.z - curlC.z).normalize();
       const r = radius(u);
       for (let j = 0; j <= M; j++) {
-        const a = (j / M) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+        const a = (j / M) * Math.PI * 2 - Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a); // seam underneath
         q.copy(c).addScaledVector(side, ca * r).addScaledVector(up, sa * r * 0.9);
         if (q.y < 0.012) q.y = 0.012 + (q.y - 0.012) * 0.25; // squash flat where he lies on the bed
         verts.push(q.x, q.y, q.z);
         const dirOut = side.clone().multiplyScalar(ca).dot(out);
         let k = sstep(-0.45, -0.05, sa * 0.85 + dirOut * 0.45);   // black saddle over the top and outer side
         k *= 1 - sstep(0.12, 0.0, u) * 0.6;                       // rump end mostly tan...
-        if (u < 0.3) k = Math.max(k * (0.4 + u * 2), sstep(0.75, 0.95, sa) * 0.9); // ...with a black line along the top
+        if (u < 0.36) k = Math.max(k * sstep(0.22, 0.36, u), sstep(0.9, 0.99, sa) * 0.85); // ...with a black line along the top
         const col = mix(C.tan, C.black, k);
         if (u > 0.82 && sa > 0.5 && Math.abs(ca) < 0.35 && u < 0.9) col.copy(C.white); // white star on the scruff
         const f = 1 + (furRnd() - 0.5) * 0.06;
@@ -598,7 +598,7 @@ function bassetHound() {
     torso.add(body);
   }
   // big round tan haunch on the near side, with a white hind foot peeking out
-  blob([-0.2, 0.115, 0.07], [0.15, 0.115, 0.09], (n) => mix(C.tanLt, C.tan, sstep(-0.2, 0.6, -n.y)), [0, 0.35, -0.08]);
+  blob([-0.2, 0.11, 0.07], [0.14, 0.105, 0.075], (n) => mix(C.tanLt, C.tan, sstep(-0.2, 0.6, -n.y)), [0, 0.35, -0.08]);
   blob([-0.08, 0.05, 0.19], [0.1, 0.045, 0.05], (n, p) => mix(C.tan, C.white, sstep(0.0, 0.06, p.x)), [0, -0.25, 0]);
   // the tail sweeps round the front: black on top, tan underneath
   const tailCurve = new THREE.CatmullRomCurve3([
@@ -622,65 +622,136 @@ function bassetHound() {
     tailGeo.computeVertexNormals();
   }
   const tail = new THREE.Mesh(tailGeo, coatM); tail.castShadow = true; dog.add(tail);
-  // front paw folded under the chin
-  blob([0.34, 0.04, 0.2], [0.075, 0.04, 0.05], (n) => mix(C.tan, C.brown, sstep(-0.3, 0.5, n.x)), [0, 0.6, 0]);
+  // front paws tucked under a white chest
+  blob([0.33, 0.04, 0.24], [0.075, 0.04, 0.05], (n) => mix(C.tan, C.white, sstep(-0.2, 0.6, n.z)), [0, 0.3, 0]);
+  blob([0.2, 0.04, 0.27], [0.07, 0.04, 0.05], (n) => mix(C.tan, C.white, sstep(-0.2, 0.6, n.z)), [0, -0.2, 0]);
+  blob([0.29, 0.1, 0.2], [0.085, 0.085, 0.07], () => C.white, [0, 0, 0]);
 
-  // head: chin resting on the bed by the front paw, long nose pointing toward the tail, eyes closed
+  // ---- head: awake, chin on the bed, looking up with those droopy eyes ----
+  // Head space: +z is where she's looking, +y up, +x her left.
   const head = new THREE.Group();
-  head.position.set(0.25, 0.115, 0.15);
-  head.rotation.set(0.55, 0.55, 0.1);
-  head.scale.setScalar(1.2);
+  head.position.set(0.29, 0.2, 0.2);
+  head.rotation.order = 'YXZ';
+  head.scale.setScalar(1.3);
   dog.add(head);
-  const HS = [56, 36];
-  const headPaint = (n, p) => {
-    const blaze = 1 - sstep(0.012, 0.024, Math.abs(p.z) + Math.max(0, p.x - 0.0) * 0.15);
-    let c = mix(C.tan, C.brown, 0.35 + 0.65 * sstep(-0.3, 0.7, n.y * 0.6 + n.x * 0.45));
-    if (n.y > 0.1) c = mix(c, C.white, blaze * sstep(0.1, 0.3, n.y));
-    // dark-brown patches round the eyes
-    if (Math.abs(p.z) > 0.03 && p.x < 0.04 && p.x > -0.08 && p.y > -0.02) c = mix(c, C.brown, 0.6);
-    // white muzzle in front
-    return mix(c, C.white, sstep(-0.06, -0.11, p.x));
+  const HS = [56, 40];
+  const eyeAt = [[-0.04, 0.042, 0.058], [0.04, 0.042, 0.058]];
+  const headPaint = (n, q) => {
+    // brown-tan head, darker on the crown and behind
+    let c = mix(C.tan, C.brown, sstep(-0.2, 0.9, n.y * 0.5 - q.z * 6));
+    // white blaze running from the forehead down into the muzzle
+    const w = 0.007 + Math.max(0, q.z + 0.02) * 0.16;
+    if (q.y > -0.01) c = mix(c, C.white, (1 - sstep(w, w + 0.012, Math.abs(q.x))) * sstep(-0.08, -0.05, q.z));
+    // little white star high on the head
+    c = mix(c, C.white, 1 - sstep(0.016, 0.026, Math.hypot(q.x - 0.01, q.y - 0.1, q.z + 0.06)));
+    // dark patches round the eyes
+    for (const e of eyeAt) c = mix(c, C.black, 0.8 * (1 - sstep(0.012, 0.028, Math.hypot(q.x - e[0], (q.y - e[1]) * 1.2, q.z - e[2]))));
+    // grey-white muzzle
+    return mix(c, C.white, sstep(0.08, 0.14, q.z) * (q.y < 0.01 ? 1 : 0.45));
   };
-  blob([0, 0, 0], [0.15, 0.075, 0.08], headPaint, [0, 0, 0], head, HS);                     // skull + top of muzzle
-  blob([-0.1, -0.03, 0], [0.11, 0.055, 0.068], (n, p) => {                                   // long muzzle and flews
-    const c = mix(C.white, C.nose, sstep(-0.085, -0.105, p.x));
-    return p.x > 0.02 ? mix(c, C.tan, sstep(0.02, 0.08, p.x)) : c;
-  }, [0, 0, 0.12], head, HS);
-  blob([-0.205, -0.02, 0], [0.024, 0.022, 0.03], () => C.nose, [0, 0, 0], head);            // nose
-  const lid = new THREE.MeshStandardMaterial({ color: '#21140d', roughness: 0.7 });
-  for (const z of [-0.055, 0.055]) {
-    const eye = new THREE.Mesh(new THREE.TorusGeometry(0.017, 0.0035, 6, 14, Math.PI), lid);
-    eye.position.set(-0.035, 0.03, z); eye.rotation.set(Math.PI / 2 + (z > 0 ? -0.5 : 0.5), 0, 0.25); head.add(eye);
+  // ellipsoid painted in head space (centre + local point), so markings line up across parts
+  const hblob = (ctr, r, paint, rot = [0, 0, 0], parent = head) =>
+    blob(ctr, r, (n, p) => paint(n, new THREE.Vector3(p.x + ctr[0], p.y + ctr[1], p.z + ctr[2])), rot, parent, HS);
+  hblob([0, 0.04, -0.03], [0.075, 0.076, 0.1], headPaint);                             // skull
+  hblob([0, 0.002, 0.1], [0.046, 0.05, 0.1], headPaint, [0.1, 0, 0]);                      // long muzzle
+  hblob([0, -0.034, 0.11], [0.042, 0.03, 0.085], () => C.white, [0.12, 0, 0]);                 // soft lower jaw and flews // droopy flews
+  hblob([0, -0.045, 0.06], [0.038, 0.028, 0.06], () => C.white);                             // chin
+  for (const e of eyeAt) hblob([e[0] * 1.1, e[1] + 0.032, e[2] - 0.01], [0.017, 0.007, 0.016], headPaint, [0, 0, e[0] > 0 ? 0.35 : -0.35]); // worried brows
+  const noseM = new THREE.MeshPhysicalMaterial({ color: '#141111', roughness: 0.35, clearcoat: 0.6 });
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), noseM);
+  nose.scale.set(0.025, 0.019, 0.016); nose.position.set(0, 0.008, 0.194); head.add(nose);
+  // eyes: glossy dark-brown, a catchlight, red lower lids and heavy droopy upper lids
+  const eyeM = new THREE.MeshPhysicalMaterial({ color: '#2b160b', roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.05 });
+  const glintM = new THREE.MeshBasicMaterial({ color: '#fff8ee', toneMapped: false });
+  const hawM = new THREE.MeshStandardMaterial({ color: '#b4555c', roughness: 0.5 });
+  const lidM = new THREE.MeshStandardMaterial({ color: '#6a3a1c', roughness: 0.8 });
+  const blinkLids = [];
+  for (const e of eyeAt) {
+    const s = Math.sign(e[0]);
+    const eg = new THREE.Group(); eg.position.set(...e); head.add(eg);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.0125, 20, 14), eyeM); eg.add(ball);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.0026, 8, 6), glintM); glint.position.set(-s * 0.003, 0.004, 0.0115); eg.add(glint);
+    const haw = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), hawM); haw.scale.set(0.012, 0.0045, 0.007); haw.position.set(s * 0.001, -0.0115, 0.006); eg.add(haw);
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), lidM);
+    lid.scale.set(0.0145, 0.0145, 0.0145); lid.rotation.set(0.25, 0, -s * 0.32); lid.position.y = -0.0035; eg.add(lid);
+    const shut = new THREE.Mesh(new THREE.SphereGeometry(0.0135, 16, 10), lidM); shut.visible = false; eg.add(shut);
+    blinkLids.push(shut);
   }
-  // black collar round the neck
+  // the long velvet ears, hanging past the chin on both sides of the face
+  const earPaint = (n, p) => {
+    const rim = 1 - sstep(0.04, 0.22, Math.abs(n.x));
+    let c = mix(C.tan, C.ear, sstep(0.05, -0.1, p.y));            // lighter where they join the head
+    c = mix(c, C.black, sstep(-0.02, -0.15, p.y) * 0.45);          // darker toward the bottom
+    return mix(c, C.tanLt, rim * 0.8);                              // pale velvet edge
+  };
+  const ears = [];
+  for (const s of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(s * 0.07, 0.055, -0.02);
+    pivot.rotation.set(0.12, -s * 0.45, s * 0.06);
+    head.add(pivot);
+    const geo = new THREE.SphereGeometry(1, 40, 28);
+    const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3), n = new THREE.Vector3();
+    const L = 0.19, Wd = 0.078, T = 0.011;
+    for (let i = 0; i < pos.count; i++) {
+      n.fromBufferAttribute(pos, i);
+      let x = n.x * T, y = n.y * L - L + 0.01, z = n.z * Wd;
+      const k = (-y) / (2 * L);                                    // 0 at the top, 1 at the tip
+      z *= 0.45 + 0.65 * Math.sin(Math.min(1, k * 1.15) * Math.PI * 0.85); // narrow root, broad rounded leaf
+      x += s * (0.025 * Math.sin(k * Math.PI) + 0.035 * Math.pow(z / Wd, 2) * Math.min(1, k * 2)); // cupped, flared edges         // flare out past the cheeks, tip tucks in
+      z += 0.03 * k * k;                                           // tip curls slightly forward
+      pos.setXYZ(i, x, y, z);
+      const c = earPaint(n, new THREE.Vector3(x, y + 0.05, z));
+      const f = 1 + (furRnd() - 0.5) * 0.06;
+      cols.set([c.r * f, c.g * f, c.b * f], i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    geo.computeVertexNormals();
+    const ear = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }));
+    ear.castShadow = true;
+    pivot.add(ear);
+    ears.push(pivot);
+  }
+  // leopard-print collar, like hers
   {
-    const u = 0.8, c = spine.getPointAt(u), t = spine.getTangentAt(u);
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(radius(u) * 0.93, 0.009, 8, 36), new THREE.MeshStandardMaterial({ color: '#1c1c22', roughness: 0.5 }));
+    const leopard = tex(256, 32, (g, w, h) => {
+      const r = rngFrom('leopard');
+      g.fillStyle = '#bfa27a'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 40; i++) {
+        const x = r() * w, y = r() * h, rr = 3 + r() * 3;
+        g.strokeStyle = '#2a1a10'; g.lineWidth = 2.2; g.beginPath(); g.arc(x, y, rr, 0.3, 5.4); g.stroke();
+        g.fillStyle = '#8a5a34'; g.beginPath(); g.arc(x, y, rr * 0.55, 0, 7); g.fill();
+      }
+    }, [1, 1]);
+    const u = 0.84, c = spine.getPointAt(u), t = spine.getTangentAt(u);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(radius(u) * 0.86, 0.012, 8, 40), new THREE.MeshStandardMaterial({ map: leopard, roughness: 0.6 }));
     collar.position.copy(c);
     collar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), t);
-    collar.scale.set(1, 0.86, 1);
+    collar.scale.set(1, 0.9, 1);
     torso.add(collar);
   }
-  // the long velvet ears: the near one hangs down over the face and pools on the bed
-  const earPaint = (n) => mix(C.ear, C.brown, sstep(-0.2, 0.8, n.y) * 0.35);
-  blob([0.03, -0.035, 0.085], [0.11, 0.075, 0.014], earPaint, [-0.25, 0, 0.15], head);       // hanging part
-  blob([0.0, -0.095, 0.13], [0.12, 0.012, 0.07], earPaint, [0, 0.3, 0], head);               // resting on the bed
-  blob([0.04, -0.03, -0.085], [0.11, 0.07, 0.014], earPaint, [0.25, 0, 0.15], head);         // far ear
-  dog.userData.torso = torso;
-  dog.userData.head = head;
-  dog.userData.headZ = head.rotation.z;
+  dog.userData = { torso, head, ears, blinkLids, nextBlink: 2, yaw: 0, pitch: 0.12 };
   return dog;
 }
 
 function dogBed() {
+  // her round cream plush bed
   const b = new THREE.Group();
-  const plaid = tartan(['#7a1414', '#1f4d33', '#c9a24a', '#f2eadb'], 'bed');
-  const m = new THREE.MeshStandardMaterial({ map: plaid, roughness: 0.95 });
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.57, 0.08, 40), m);
+  const plush = tex(512, 256, (g, w, h) => {
+    const r = rngFrom('plush');
+    g.fillStyle = '#ece1cc'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2200; i++) {                              // little rosette curls
+      const x = r() * w, y = r() * h, rr = 2 + r() * 4;
+      g.strokeStyle = `rgba(${r() < 0.5 ? '255,252,244' : '170,150,120'},${0.1 + r() * 0.15})`;
+      g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, rr, r() * 6, r() * 6 + 4.5); g.stroke();
+    }
+  }, [3, 1]);
+  const m = new THREE.MeshStandardMaterial({ map: plush, roughness: 1 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.57, 0.08, 48), m);
   base.scale.z = 0.72; base.position.y = 0.04; base.receiveShadow = true; base.castShadow = true;
   b.add(base);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.09, 14, 48), m);
-  rim.rotation.x = Math.PI / 2; rim.scale.y = 0.72; rim.position.y = 0.1; rim.castShadow = rim.receiveShadow = true;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.12, 20, 64), m);
+  rim.rotation.x = Math.PI / 2; rim.scale.y = 0.72; rim.position.y = 0.12; rim.castShadow = rim.receiveShadow = true;
   b.add(rim);
   return b;
 }
@@ -874,9 +945,9 @@ export function buildRoom(scene, { needles, greenColor }) {
   bed.scale.set(1.3, 1, 1.25);
   room.add(bed);
   const dog = bassetHound();
-  dog.position.set(-2.0, 0.06, -3.33);
-  dog.rotation.y = 0.4; // curled up, face toward the tree
-  dog.scale.setScalar(1.35);
+  dog.position.set(-1.88, 0.06, -3.36);
+  dog.rotation.y = 0.15; // curled up, head on the open side so you can see her face from the tree
+  dog.scale.set(-1.45, 1.45, 1.45); // mirrored: head at the left end
   room.add(dog);
   const stable = sideTable(std({ map: woodGrain('side', [92, 56, 30]), roughness: 0.6 }));
   at(stable, 0.4, 0, -HALF + 0.45); room.add(stable);
@@ -1006,8 +1077,20 @@ export function buildRoom(scene, { needles, greenColor }) {
     fire.fireLight.intensity = 2.6 + flick * 0.35;
     // dog breathes and twitches an ear now and then
     const br = Math.sin(t * 1.6);
-    dog.userData.torso.scale.set(1, 1 + br * 0.025, 1 + br * 0.02);
-    dog.userData.head.rotation.z = dog.userData.headZ + Math.max(0, Math.sin(t * 0.37)) * 0.012;
+    const D = dog.userData;
+    D.torso.scale.set(1, 1 + br * 0.025, 1 + br * 0.02);
+    // she turns her head to watch you as you walk round the tree
+    const cam = dog.worldToLocal(camera.position.clone());
+    const hp = D.head.position;
+    const wantYaw = Math.max(-0.85, Math.min(0.85, Math.atan2(cam.x - hp.x, cam.z - hp.z)));
+    const wantPitch = 0.22 - Math.max(-0.05, Math.min(0.3, Math.atan2(cam.y - hp.y, Math.hypot(cam.x - hp.x, cam.z - hp.z))));
+    D.yaw += (wantYaw - D.yaw) * 0.04; D.pitch += (wantPitch - D.pitch) * 0.04;
+    D.head.rotation.set(D.pitch + br * 0.008, D.yaw, Math.sin(t * 0.5) * 0.03);
+    D.ears.forEach((e, i) => { e.rotation.x = 0.12 - D.pitch * 0.5 + Math.sin(t * 0.9 + i) * 0.015; });
+    // slow, sleepy blinks
+    if (t > D.nextBlink + 0.16) D.nextBlink = t + 2.5 + Math.random() * 4;
+    const shut = t > D.nextBlink && t < D.nextBlink + 0.16;
+    D.blinkLids.forEach(l => { l.visible = shut; });
     // pendulum
     clock.userData.pendulum.rotation.z = Math.sin(t * Math.PI) * 0.12;
     if (frame % 2 === 0) drawSnow();
