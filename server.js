@@ -7,15 +7,21 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const { WebSocketServer, WebSocket } = require('ws');
-const { buildPeople, makeRules, pickRecipient } = require('./lib/draw');
+const { HOUSEHOLDS, buildPeople, makeRules, hasPerfectMatching, pickRecipient } = require('./lib/draw');
 
 // ---------------------------------------------------------------------------
 // Config
 // ---------------------------------------------------------------------------
 
-const PEOPLE = buildPeople();
-const RULES = makeRules(PEOPLE);
-const NAMES = RULES.names;
+// The participant list lives in the saved state so the organizer can edit it.
+// RULES/NAMES are rebuilt from it whenever it changes.
+let RULES;
+let NAMES;
+function setHouseholds(households) {
+  RULES = makeRules(buildPeople(households));
+  NAMES = RULES.names;
+}
+const MAX_NAME = 24;
 const BUDGET = process.env.BUDGET || '$50';
 const YEAR = process.env.YEAR || String(new Date().getFullYear());
 const ADMIN_SECRET = process.env.ADMIN_SECRET || 'mistletoe';
@@ -51,8 +57,10 @@ function makePresents() {
   });
 }
 
-function freshState() {
+function freshState(households) {
+  setHouseholds(households);
   return {
+    households,
     round: crypto.randomBytes(6).toString('hex'),
     presents: makePresents(), // unopened presents under the tree
     draws: {},                // giver -> { recipient, device, at }
@@ -60,16 +68,21 @@ function freshState() {
 }
 
 function loadState() {
+  let fallback = HOUSEHOLDS;
   try {
     const s = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-    const valid = s && s.draws && Array.isArray(s.presents) &&
+    // Files saved before the list was editable have no households: use the default list.
+    if (s && !Array.isArray(s.households)) s.households = HOUSEHOLDS;
+    const okList = s && s.households.every((h) => Array.isArray(h) && h.length && h.every((n) => typeof n === 'string'));
+    if (okList) { setHouseholds(s.households); fallback = s.households; }
+    const valid = okList && s.draws && Array.isArray(s.presents) &&
       Object.entries(s.draws).every(([g, d]) => NAMES.includes(g) && RULES.canGive(g, d.recipient));
     if (valid) return s;
     fs.renameSync(stateFile, `${stateFile}.bad-${Date.now()}`);
   } catch (e) {
     if (e.code !== 'ENOENT') console.error('Could not read state, starting fresh:', e.message);
   }
-  return freshState();
+  return freshState(fallback);
 }
 
 function saveState() {
@@ -126,6 +139,7 @@ function reveal({ giver, device, secret }) {
 function adminList({ secret }) {
   if (!isAdmin(secret)) fail('Wrong admin password.');
   return {
+    households: state.households,
     rows: NAMES.map((n) => ({
       giver: n,
       recipient: state.draws[n] ? state.draws[n].recipient : null,
@@ -137,8 +151,49 @@ function adminList({ secret }) {
 
 function adminResetAll({ secret }) {
   if (!isAdmin(secret)) fail('Wrong admin password.');
-  state = freshState();
+  state = freshState(state.households);
   saveState();
+}
+
+// Changing the participant list always clears every draw (the organizer is warned first).
+function changeHouseholds(households) {
+  const rules = makeRules(buildPeople(households));
+  if (!hasPerfectMatching(rules.names, rules.names, rules.canGive)) {
+    fail(rules.names.length < 2
+      ? 'You need at least 2 people for a gift exchange.'
+      : 'That list makes a fair draw impossible — someone would have no one to give to. (Each household needs enough people outside it.)');
+  }
+  state = freshState(households);
+  saveState();
+}
+
+function cleanName(raw) {
+  const name = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!name) fail('Enter a name.');
+  if (name.length > MAX_NAME) fail(`Keep names under ${MAX_NAME} characters.`);
+  if (NAMES.some((n) => n.toLowerCase() === name.toLowerCase())) fail(`${name} is already in the exchange.`);
+  return name;
+}
+
+function adminAddPerson({ secret, name, partnerOf }) {
+  if (!isAdmin(secret)) fail('Wrong admin password.');
+  const clean = cleanName(name);
+  let households = state.households.map((h) => h.slice());
+  if (partnerOf) {
+    const h = households.find((x) => x.includes(partnerOf));
+    if (!h) fail('Unknown partner.');
+    h.push(clean);
+  } else {
+    households.push([clean]);
+  }
+  changeHouseholds(households);
+}
+
+function adminRemovePerson({ secret, name }) {
+  if (!isAdmin(secret)) fail('Wrong admin password.');
+  requireName(name);
+  const households = state.households.map((h) => h.filter((n) => n !== name)).filter((h) => h.length);
+  changeHouseholds(households);
 }
 
 // Undoing one draw can never strand anyone: the old full matching plus the
@@ -186,6 +241,8 @@ function handleMessage(ws, raw) {
       case 'adminList': return reply('adminList', adminList(msg));
       case 'adminResetAll': adminResetAll(msg); reply('ok', {}); broadcast(); return;
       case 'adminUndo': adminUndo(msg); reply('ok', {}); broadcast(); return;
+      case 'adminAddPerson': adminAddPerson(msg); reply('ok', {}); broadcast(); return;
+      case 'adminRemovePerson': adminRemovePerson(msg); reply('ok', {}); broadcast(); return;
       default: return;
     }
   } catch (e) {
@@ -251,4 +308,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { start, NAMES, ADMIN_SECRET };
+module.exports = { start, names: () => NAMES.slice(), ADMIN_SECRET };

@@ -22,6 +22,16 @@
     input[type=password] { width: 100%; padding: 12px; font-size: 18px; border-radius: 12px; border: 2px solid #e2d7bd; margin-top: 8px; }
     .row-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 12px; }
     .row-actions a { align-self: center; color: var(--red); font-weight: 700; }
+    #people { margin-top: 26px; }
+    #people[hidden] { display: none; }
+    .households { list-style: none; padding: 0; margin: 12px 0; }
+    .households li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid #e8dfc8; }
+    .person { display: inline-flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px; border-radius: 999px; background: #fff; border: 2px solid #e2d7bd; font-weight: 900; }
+    .remove { width: 26px; height: 26px; border-radius: 50%; border: 0; background: #fde0e0; color: #8e1b1b; font-weight: 900; font-size: 13px; padding: 0; }
+    .amp { color: #b0a58a; font-weight: 700; }
+    .add-form { display: grid; gap: 8px; margin-top: 8px; }
+    .add-form input, .add-form select { width: 100%; padding: 12px; font-size: 17px; border-radius: 12px; border: 2px solid #e2d7bd; background: #fff; font-family: inherit; }
+    .add-form .big-btn { justify-self: center; }
   </style>
 </head>
 <body>
@@ -32,6 +42,7 @@
   </header>
   <main class="admin-main">
     <section id="panel" class="panel"><p>Loading…</p></section>
+    <section id="people" class="panel" hidden></section>
   </main>
   <div id="toasts" aria-live="polite"></div>
   <script src="admin.js"></script>

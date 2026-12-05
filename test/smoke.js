@@ -8,10 +8,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const WebSocket = require('ws');
-const { start, NAMES, ADMIN_SECRET } = require('../server');
+const { start, names, ADMIN_SECRET } = require('../server');
 const { buildPeople, makeRules } = require('../lib/draw');
 
-const rules = makeRules(buildPeople());
 const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'santa-')), 'state.json');
 
 class Client {
@@ -36,7 +35,9 @@ class Client {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+let NAMES = [];
 async function draftEveryone(clients, devices) {
+  NAMES = names();
   for (const [i, giver] of NAMES.entries()) {
     const c = clients[i % clients.length];
     if (c.state.drawn.includes(giver)) continue;
@@ -45,13 +46,15 @@ async function draftEveryone(clients, devices) {
     assert.strictEqual(r.type, 'result', `open for ${giver}: ${r.message}`);
     await sleep(5);
   }
-  const { rows } = await clients[0].req({ type: 'adminList', secret: ADMIN_SECRET });
+  const { rows, households } = await clients[0].req({ type: 'adminList', secret: ADMIN_SECRET });
+  const rules = makeRules(buildPeople(households));
   assert.strictEqual(new Set(rows.map((x) => x.recipient)).size, NAMES.length, 'everyone gets exactly one');
   for (const { giver, recipient } of rows) assert.ok(rules.canGive(giver, recipient), `${giver} -> ${recipient}`);
 }
 
 (async () => {
   let srv = await start({ port: 0, host: '127.0.0.1', file });
+  NAMES = names();
   const phoneA = await new Client(srv.port).open();
   const phoneB = await new Client(srv.port).open();
   const devA = 'device-aaaa-1111';
@@ -125,6 +128,52 @@ async function draftEveryone(clients, devices) {
     assert.strictEqual(phoneA.state.presents.length, 0);
     if (round < 24) { await phoneA.req({ type: 'adminResetAll', secret: ADMIN_SECRET }); await sleep(5); }
   }
+  // ---- Editing participants ----
+  const admin = (m) => phoneA.req({ ...m, secret: ADMIN_SECRET });
+  r = await phoneA.req({ type: 'adminRemovePerson', name: 'Jen', secret: 'bad' });
+  assert.strictEqual(r.type, 'error');
+  r = await admin({ type: 'adminRemovePerson', name: 'Jen' });
+  assert.strictEqual(r.type, 'ok');
+  await sleep(20);
+  assert.ok(!phoneB.state.names.includes('Jen'));
+  assert.strictEqual(phoneB.state.names.length, 8);
+  assert.strictEqual(phoneB.state.drawn.length, 0, 'changing the list resets draws');
+  assert.strictEqual(phoneB.state.presents.length, 8, 'one present per remaining person');
+  r = await admin({ type: 'adminList' });
+  assert.deepStrictEqual(r.households[0], ['Joe'], 'Joe is now single');
+  r = await admin({ type: 'adminAddPerson', name: '  joe ' });
+  assert.strictEqual(r.type, 'error', 'duplicate names rejected (case-insensitive)');
+  r = await admin({ type: 'adminAddPerson', name: '' });
+  assert.strictEqual(r.type, 'error');
+  r = await admin({ type: 'adminAddPerson', name: 'Grandma Rose', partnerOf: 'Nobody' });
+  assert.strictEqual(r.type, 'error');
+  r = await admin({ type: 'adminAddPerson', name: 'Grandma  Rose', partnerOf: 'Taylor' });
+  assert.strictEqual(r.type, 'ok');
+  r = await admin({ type: 'adminList' });
+  assert.ok(r.households.some((h) => h.includes('Taylor') && h.includes('Grandma Rose')), 'added as Taylor\'s partner');
+  await sleep(20);
+  for (let round = 0; round < 10; round++) {
+    await draftEveryone([phoneA, phoneB], [devA, devB]);
+    await admin({ type: 'adminResetAll' }); await sleep(5);
+  }
+  // A list where a fair draw is impossible is refused and nothing changes.
+  for (const n of ['Joe', 'Parker', 'Abby', 'Randy', 'Sylvia']) {
+    r = await admin({ type: 'adminRemovePerson', name: n });
+    assert.strictEqual(r.type, 'ok', `remove ${n}: ${r.message}`);
+  }
+  // Left: Taylor & Grandma Rose, Tina & Jim — still drawable (couples swap).
+  await draftEveryone([phoneA, phoneB], [devA, devB]);
+  await admin({ type: 'adminResetAll' }); await sleep(5);
+  // Removing Tina would leave Taylor & Rose with only Jim to give to.
+  r = await admin({ type: 'adminRemovePerson', name: 'Tina' });
+  assert.strictEqual(r.type, 'error');
+  assert.match(r.message, /impossible/);
+  // Adding a third person to Tina & Jim's household: 3 givers, only 2 outsiders.
+  r = await admin({ type: 'adminAddPerson', name: 'Ann', partnerOf: 'Jim' });
+  assert.strictEqual(r.type, 'error');
+  r = await admin({ type: 'adminList' });
+  assert.strictEqual(r.rows.length, 4, 'refused changes leave the list untouched');
+  await draftEveryone([phoneA, phoneB], [devA, devB]);
   const final = (await phoneA.req({ type: 'adminList', secret: ADMIN_SECRET })).rows;
 
   // Restart: draws survive.
@@ -138,6 +187,6 @@ async function draftEveryone(clients, devices) {
   assert.deepStrictEqual(after, final, 'draws persist across restart');
   phoneC.close();
   await srv.close();
-  console.log('Smoke test passed ✓  (mock draft, privacy, organizer tools, reset, 25 full drafts, restart)');
+  console.log('Smoke test passed ✓  (mock draft, privacy, organizer tools, reset, 25 full drafts, add/remove people, restart)');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

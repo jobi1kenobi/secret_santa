@@ -22,6 +22,7 @@ The organizer password is **`mistletoe`** (not case-sensitive). Change it with t
 
 - **On the tree page:** tap 🔑 and enter the password. Your phone stays in organizer mode and can act as anyone: tap a name to open a present for someone who can't, or to see anyone's result even if they drew on another phone.
 - **Admin page (`/admin`):** shows who has whom. **Undo** lets one person pick again, and **Reset ALL draws** clears everything and puts fresh presents under the tree. Use it after a mock draft, before the real one.
+- **Participants (bottom of `/admin`):** tap ✕ to remove someone, or type a name and choose "Single" or "Partner of …" to add someone. Partners (anyone in the same household) never draw each other. **Changing the list resets all draws** (you're warned first). A list where a fair draw is impossible, such as one couple plus a single person, is refused, and nothing changes.
 
 ## Music
 
@@ -47,7 +48,7 @@ Anyone with the link can open the site, so share it only with the group.
 
 ## Changing the people
 
-Edit `HOUSEHOLDS` at the top of `lib/draw.js` (one array per household), then run `npm run test:full`. After changing names, reset all draws from the admin page.
+Use the Participants section on the admin page; the list is saved with the draws. `HOUSEHOLDS` in `lib/draw.js` is only the starting list for a brand-new install.
 
 | Env var        | Default            | Purpose                         |
 |----------------|--------------------|---------------------------------|
