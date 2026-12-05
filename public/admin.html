@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1a33">
+  <meta name="robots" content="noindex">
+  <title>Secret Santa · Organizer</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔑</text></svg>">
+  <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .admin-main { max-width: 560px; margin: 0 auto; padding: 14px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { padding: 9px 6px; border-bottom: 1px solid #e8dfc8; text-align: left; font-size: 16px; }
+    th { font-size: 13px; text-transform: uppercase; color: #5b6475; letter-spacing: .5px; }
+    td.arrow { color: #b0a58a; text-align: center; width: 24px; }
+    .tag { font-size: 11px; background: #fff3cd; color: #7a5a00; padding: 1px 6px; border-radius: 6px; margin-left: 4px; white-space: nowrap; }
+    .waiting { color: #9aa2b1; font-style: italic; }
+    .undo { border: 1px solid #e2d7bd; background: #fff; border-radius: 8px; padding: 4px 8px; font-size: 13px; }
+    .danger { background: #8e1b1b; box-shadow: 0 4px 0 #5a1010; }
+    input[type=password] { width: 100%; padding: 12px; font-size: 18px; border-radius: 12px; border: 2px solid #e2d7bd; margin-top: 8px; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 12px; }
+    .row-actions a { align-self: center; color: var(--red); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a href="/" class="icon-btn" style="display:grid;place-items:center;text-decoration:none" aria-label="Back to tree">🎄</a>
+    <h1><span class="title-sm">Organizer</span></h1>
+    <span style="width:44px"></span>
+  </header>
+  <main class="admin-main">
+    <section id="panel" class="panel"><p>Loading…</p></section>
+  </main>
+  <div id="toasts" aria-live="polite"></div>
+  <script src="admin.js"></script>
+</body>
+</html>

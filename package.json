@@ -1,0 +1,19 @@
+{
+  "name": "secret-santa",
+  "version": "1.0.0",
+  "description": "Festive Secret Santa gift reveal: pick a present under the tree to see who you're shopping for.",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/smoke.js && node test/permutations.js --quick",
+    "test:full": "node test/smoke.js && node test/permutations.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}

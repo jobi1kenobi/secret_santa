@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1a33">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Secret Santa</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="snow" aria-hidden="true"></canvas>
+
+  <header class="top">
+    <button id="muteBtn" class="icon-btn" aria-label="Toggle music" title="Music">🔇</button>
+    <h1><span class="title-sm">Secret Santa</span> <span id="year"></span></h1>
+    <button id="adminBtn" class="icon-btn" aria-label="Organizer" title="Organizer">🔑</button>
+  </header>
+
+  <div id="adminBar" class="admin-bar" hidden>
+    🔑 Organizer mode — you can open or view a present for anyone.
+    <a href="/admin">Admin page</a> · <button id="adminExit" class="link-btn">Exit</button>
+  </div>
+
+  <main>
+    <section class="scene" aria-label="Christmas tree with presents">
+      <div class="tree-wrap">
+        <svg class="tree" viewBox="0 0 300 330" aria-hidden="true">
+          <defs>
+            <radialGradient id="starGlow"><stop offset="0" stop-color="#fff7c2"/><stop offset="1" stop-color="#fff7c2" stop-opacity="0"/></radialGradient>
+            <linearGradient id="leaf" x1="0" x2="1"><stop offset="0" stop-color="#1b5e20"/><stop offset=".55" stop-color="#2e7d32"/><stop offset="1" stop-color="#1b5e20"/></linearGradient>
+          </defs>
+          <rect x="136" y="285" width="28" height="40" rx="3" fill="#6d4c41"/>
+          <polygon points="150,180 30,300 270,300" fill="url(#leaf)"/>
+          <polygon points="150,115 55,225 245,225" fill="url(#leaf)"/>
+          <polygon points="150,55 80,155 220,155" fill="url(#leaf)"/>
+          <polygon points="150,22 105,95 195,95" fill="url(#leaf)"/>
+          <path class="garland" d="M112 88 Q150 108 188 84 M88 146 Q150 176 212 140 M66 214 Q150 250 236 206 M44 290 Q150 326 258 284"/>
+          <g id="lights"></g>
+          <circle cx="150" cy="22" r="34" fill="url(#starGlow)" class="star-glow"/>
+          <polygon class="star" points="150,2 156,16 171,17 159,26 163,41 150,33 137,41 141,26 129,17 144,16"/>
+        </svg>
+        <div id="presents" class="presents"></div>
+      </div>
+      <div class="ground"></div>
+    </section>
+
+    <section id="panel" class="panel"></section>
+  </main>
+
+  <div id="overlay" class="overlay" hidden></div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="confetti" aria-hidden="true"></div>
+
+  <script src="music.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

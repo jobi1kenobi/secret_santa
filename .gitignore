@@ -1,0 +1,5 @@
+node_modules/
+state.json
+state.json.tmp
+state.json.bad-*
+.DS_Store
